@@ -1,0 +1,37 @@
+{
+  "table": "transactions",
+  "database": "clearance_db",
+  "min_group_size": 10,
+  "max_rows": 100,
+  "max_group_dims": 3,
+  "max_sql_chars": 2000,
+  "max_question_chars": 500,
+  "daily_query_budget": 40,
+  "max_attempts": 3,
+  "columns": {
+    "txn_date": "date",
+    "segment": "dimension",
+    "city": "dimension",
+    "age_band": "dimension",
+    "merchant_category": "dimension",
+    "merchant_name": "dimension_untrusted",
+    "channel": "dimension",
+    "amount": "measure",
+    "customer_id": "id",
+    "txn_id": "blocked",
+    "notes": "blocked"
+  },
+  "allowed_functions": [
+    "Count",
+    "Sum",
+    "Avg",
+    "Min",
+    "Max",
+    "Round",
+    "TimestampTrunc",
+    "DateTrunc",
+    "Cast"
+  ],
+  "data_start": "2026-01-01",
+  "data_end": "2026-10-31"
+}

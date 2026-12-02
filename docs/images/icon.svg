@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Clearance icon">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12315c"/><stop offset="1" stop-color="#0b1f3a"/></linearGradient>
+  </defs>
+  <path d="M128 18 L216 50 V122 C216 178 177 218 128 238 C79 218 40 178 40 122 V50 Z" fill="url(#g)"/>
+  <path d="M128 38 L198 63 V122 C198 166 168 199 128 217 C88 199 58 166 58 122 V63 Z" fill="none" stroke="#0ea5a4" stroke-width="5" opacity="0.9"/>
+  <g fill="#ffffff" opacity="0.95"><rect x="86" y="146" width="20" height="30" rx="4"/><rect x="118" y="124" width="20" height="52" rx="4"/><rect x="150" y="100" width="20" height="76" rx="4"/></g>
+  <path d="M82 118 L112 92 L136 108 L176 70" fill="none" stroke="#0ea5a4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="176" cy="70" r="9" fill="#0ea5a4"/>
+</svg>

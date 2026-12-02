@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Clearance data plane - S3, Glue catalog, Athena workgroup with a per-query scan cap, DynamoDB
+Parameters:
+  QueryEngine: {Type: String, Default: duckdb, AllowedValues: [duckdb, athena], Description: duckdb runs inside the worker Lambda (no Glue or Athena needed). athena needs Glue permissions.}
+  Prefix: {Type: String, Default: clearance, Description: Resource name prefix}
+  ScanCapBytes: {Type: Number, Default: 20971520, MinValue: 10485760, Description: Per-query data-scanned cancel limit (Athena minimum is 10 MB)}
+Conditions:
+  UseAthena: !Equals [!Ref QueryEngine, athena]
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${Prefix}-data-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+  ResultsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${Prefix}-results-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration: {Rules: [{Id: expire-results, Status: Enabled, ExpirationInDays: 1}]}
+  ArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${Prefix}-artifacts-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+  Database:
+    Condition: UseAthena
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput: {Name: clearance_db, Description: Safe analytics zone. Raw PII is never registered here.}
+  TransactionsTable:
+    Condition: UseAthena
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref Database
+      TableInput:
+        Name: transactions
+        TableType: EXTERNAL_TABLE
+        Parameters: {classification: csv, "skip.header.line.count": "1"}
+        StorageDescriptor:
+          Location: !Sub "s3://${DataBucket}/safe/transactions/"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo: {SerializationLibrary: org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe, Parameters: {"field.delim": ","}}
+          Columns:
+            - {Name: customer_id, Type: bigint}
+            - {Name: txn_date, Type: date}
+            - {Name: segment, Type: string}
+            - {Name: city, Type: string}
+            - {Name: age_band, Type: string}
+            - {Name: merchant_category, Type: string}
+            - {Name: merchant_name, Type: string}
+            - {Name: channel, Type: string}
+            - {Name: amount, Type: double}
+  WorkGroup:
+    Condition: UseAthena
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub "${Prefix}-wg"
+      State: ENABLED
+      RecursiveDeleteOption: true
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+        BytesScannedCutoffPerQuery: !Ref ScanCapBytes
+        ResultConfiguration: {OutputLocation: !Sub "s3://${ResultsBucket}/athena/"}
+        EngineVersion: {SelectedEngineVersion: Athena engine version 3}
+  LedgerTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${Prefix}-ledger"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      SSESpecification: {SSEEnabled: true}
+  JobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${Prefix}-jobs"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: job_id, AttributeType: S}]
+      KeySchema: [{AttributeName: job_id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+Outputs:
+  DataBucket: {Value: !Ref DataBucket}
+  ResultsBucket: {Value: !Ref ResultsBucket}
+  ArtifactsBucket: {Value: !Ref ArtifactsBucket}
+  WorkGroup:
+    Condition: UseAthena
+    Value: !Ref WorkGroup
+  LedgerTable: {Value: !Ref LedgerTable}
+  JobsTable: {Value: !Ref JobsTable}

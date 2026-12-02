@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+.venv/
+.env
+*.zip
+.clearance.json
+eval-results.json
+evidence/
+notes/

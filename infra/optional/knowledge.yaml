@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  OPTIONAL and EXPERIMENTAL. One Bedrock Knowledge Base on S3 Vectors holding three collections
+  (dictionary, metrics, policy). Without it, Clearance searches the packaged markdown files.
+Parameters:
+  Prefix: {Type: String, Default: clearance}
+  EmbeddingModelId: {Type: String, Default: amazon.titan-embed-text-v2:0}
+Resources:
+  DocsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${Prefix}-kbdocs-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+  VectorBucket:
+    Type: AWS::S3Vectors::VectorBucket
+    Properties: {VectorBucketName: !Sub "${Prefix}-vectors-${AWS::AccountId}"}
+  VectorIndex:
+    Type: AWS::S3Vectors::Index
+    Properties:
+      VectorBucketName: !Ref VectorBucket
+      IndexName: clearance-index
+      DataType: float32
+      Dimension: 1024
+      DistanceMetric: cosine
+      MetadataConfiguration: {NonFilterableMetadataKeys: [AMAZON_BEDROCK_TEXT, AMAZON_BEDROCK_METADATA]}
+  KbRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: bedrock.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: kb
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["bedrock:InvokeModel"], Resource: !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/${EmbeddingModelId}"}
+              - {Effect: Allow, Action: ["s3:GetObject", "s3:ListBucket"], Resource: [!GetAtt DocsBucket.Arn, !Sub "${DocsBucket.Arn}/*"]}
+              - {Effect: Allow, Action: ["s3vectors:*"], Resource: [!GetAtt VectorBucket.VectorBucketArn, !Sub "${VectorBucket.VectorBucketArn}/*"]}
+  KnowledgeBase:
+    Type: AWS::Bedrock::KnowledgeBase
+    Properties:
+      Name: !Sub "${Prefix}-kb"
+      RoleArn: !GetAtt KbRole.Arn
+      KnowledgeBaseConfiguration:
+        Type: VECTOR
+        VectorKnowledgeBaseConfiguration:
+          EmbeddingModelArn: !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/${EmbeddingModelId}"
+      StorageConfiguration:
+        Type: S3_VECTORS
+        S3VectorsConfiguration: {IndexArn: !GetAtt VectorIndex.IndexArn}
+  DataSource:
+    Type: AWS::Bedrock::DataSource
+    Properties:
+      Name: docs
+      KnowledgeBaseId: !Ref KnowledgeBase
+      DataSourceConfiguration: {Type: S3, S3Configuration: {BucketArn: !GetAtt DocsBucket.Arn}}
+Outputs:
+  KnowledgeBaseId: {Value: !Ref KnowledgeBase}
+  KnowledgeBaseArn: {Value: !GetAtt KnowledgeBase.KnowledgeBaseArn}
+  DataSourceId: {Value: !GetAtt DataSource.DataSourceId}
+  DocsBucket: {Value: !Ref DocsBucket}

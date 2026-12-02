@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 940" width="1600" height="940" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#232F3E"/></marker>
+<marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#6d5bd0"/></marker>
+<style>.n{font-size:14px;font-weight:600;fill:#16191f}.s{font-size:12px;fill:#545b64}.h{font-size:16px;font-weight:700;fill:#16191f}
+.code{fill:#e8f6ee;stroke:#1f9d55;stroke-width:1.8}.llm{fill:#eeebfb;stroke:#6d5bd0;stroke-width:1.8}
+.grp{fill:#fafbfc;stroke:#8d99a8;stroke-width:1.4;stroke-dasharray:6 4}.ar{fill:none;stroke:#232F3E;stroke-width:2;marker-end:url(#a)}
+.dl{fill:none;stroke:#6d5bd0;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#p)}</style></defs>
+<rect width="1600" height="940" fill="#ffffff"/>
+<text x="40" y="52" font-size="28" font-weight="700" fill="#16191f">Clearance: governed natural-language analytics on AWS</text>
+<text x="40" y="80" class="s" style="font-size:15px">Read left to right, then top to bottom. Numbers show the order of one question. Agents propose; code decides.</text>
+<circle cx="110" cy="150" r="22" fill="#545b64"/><path d="M62 215 C62 180 158 180 158 215 Z" fill="#545b64"/>
+<text x="110" y="244" text-anchor="middle" class="n">Analyst / Steward</text><text x="110" y="261" text-anchor="middle" class="s">CLI or Streamlit UI</text>
+<rect x="250" y="104" width="1310" height="790" rx="10" fill="none" stroke="#232F3E" stroke-width="2" stroke-dasharray="8 5"/>
+<rect x="250" y="104" width="118" height="30" fill="#232F3E"/><text x="309" y="125" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">AWS Cloud</text>
+<text x="1548" y="126" text-anchor="end" class="s">us-east-1</text>
+<rect x="300" y="150" width="72" height="72" rx="8" fill="#DD344C"/>
+<text x="336" y="195" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">CG</text>
+<text x="336" y="244" text-anchor="middle" class="n">Amazon Cognito</text>
+<text x="336" y="261" text-anchor="middle" class="s">JWT, analyst / steward</text>
+<rect x="520" y="150" width="72" height="72" rx="8" fill="#E7157B"/>
+<text x="556" y="195" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">API</text>
+<text x="556" y="244" text-anchor="middle" class="n">API Gateway</text>
+<text x="556" y="261" text-anchor="middle" class="s">Cognito authorizer</text>
+<rect x="740" y="150" width="72" height="72" rx="8" fill="#ED7100"/>
+<text x="776" y="195" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">&#955;</text>
+<text x="776" y="244" text-anchor="middle" class="n">Lambda: api</text>
+<text x="776" y="261" text-anchor="middle" class="s">validates input</text>
+<rect x="960" y="150" width="72" height="72" rx="8" fill="#C925D1"/>
+<text x="996" y="195" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">DB</text>
+<text x="996" y="244" text-anchor="middle" class="n">DynamoDB: jobs</text>
+<text x="996" y="261" text-anchor="middle" class="s">async results</text>
+<path d="M158 186 H296" class="ar"/>
+<path d="M376 186 H516" class="ar"/>
+<path d="M596 186 H736" class="ar"/>
+<path d="M816 186 H956" class="ar"/>
+<circle cx="228" cy="170" r="15" fill="#232F3E"/><text x="228" y="175" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">1</text>
+<circle cx="446" cy="170" r="15" fill="#232F3E"/><text x="446" y="175" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">2</text>
+<circle cx="666" cy="170" r="15" fill="#232F3E"/><text x="666" y="175" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">3</text>
+<text x="1090" y="178" class="s" style="font-size:13px">5  The answer is stored here;</text><text x="1090" y="196" class="s" style="font-size:13px">the client polls GET /ask/{id}.</text>
+<text x="1090" y="226" class="s" style="font-size:13px">Stewards read GET /audit.</text>
+<path d="M776 272 V300" class="ar"/>
+<text x="790" y="292" class="s" style="font-size:12px">starts the worker (async)</text>
+<rect x="300" y="300" width="1240" height="176" rx="12" fill="#fffaf3" stroke="#ED7100" stroke-width="1.8"/>
+<rect x="316" y="316" width="30" height="30" rx="5" fill="#ED7100"/><text x="331" y="338" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">&#955;</text>
+<text x="358" y="338" class="h">4  Lambda: worker. A fixed pipeline: code decides, agents propose</text>
+<rect x="318" y="358" width="140" height="58" rx="10" class="code"/>
+<text x="388" y="382" text-anchor="middle" class="n">4.1 Guardrail</text><text x="388" y="401" text-anchor="middle" class="s">attack screen</text>
+<path d="M458 387 H468" class="ar"/>
+<rect x="470" y="358" width="140" height="58" rx="10" class="llm"/>
+<text x="540" y="382" text-anchor="middle" class="n">4.2 Router</text><text x="540" y="401" text-anchor="middle" class="s">rules, then model</text>
+<path d="M610 387 H620" class="ar"/>
+<rect x="622" y="358" width="140" height="58" rx="10" class="llm"/>
+<text x="692" y="382" text-anchor="middle" class="n">4.3 Librarian</text><text x="692" y="401" text-anchor="middle" class="s">searches the KB</text>
+<path d="M762 387 H772" class="ar"/>
+<rect x="774" y="358" width="140" height="58" rx="10" class="llm"/>
+<text x="844" y="382" text-anchor="middle" class="n">4.4 Analyst</text><text x="844" y="401" text-anchor="middle" class="s">writes the SQL</text>
+<path d="M914 387 H924" class="ar"/>
+<rect x="926" y="358" width="140" height="58" rx="10" class="code"/>
+<text x="996" y="382" text-anchor="middle" class="n">4.5 SQL gate</text><text x="996" y="401" text-anchor="middle" class="s">rules R0 to R13</text>
+<path d="M1066 387 H1076" class="ar"/>
+<rect x="1078" y="358" width="140" height="58" rx="10" class="code"/>
+<text x="1148" y="382" text-anchor="middle" class="n">4.6 Governed run</text><text x="1148" y="401" text-anchor="middle" class="s">small groups hidden</text>
+<path d="M1218 387 H1228" class="ar"/>
+<rect x="1230" y="358" width="140" height="58" rx="10" class="llm"/>
+<text x="1300" y="382" text-anchor="middle" class="n">4.7 Explainer</text><text x="1300" y="401" text-anchor="middle" class="s">answers from results</text>
+<path d="M1370 387 H1380" class="ar"/>
+<rect x="1382" y="358" width="140" height="58" rx="10" class="code"/>
+<text x="1452" y="382" text-anchor="middle" class="n">4.8 Auditor</text><text x="1452" y="401" text-anchor="middle" class="s">numbers must match</text>
+<text x="318" y="448" class="s">Refusals and definitions branch off after 4.2. Every Analyst attempt spends the user's daily query budget. Hidden groups are disclosed by code.</text>
+<rect x="300" y="520" width="440" height="350" rx="12" class="grp"/><text x="318" y="548" class="h">Amazon Bedrock AgentCore: 4 harnesses</text>
+<rect x="322" y="572" width="72" height="72" rx="8" fill="#01A88D"/>
+<text x="358" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">R</text>
+<text x="358" y="666" text-anchor="middle" class="n">Router</text>
+<text x="358" y="683" text-anchor="middle" class="s">small model</text>
+<rect x="422" y="572" width="72" height="72" rx="8" fill="#01A88D"/>
+<text x="458" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">L</text>
+<text x="458" y="666" text-anchor="middle" class="n">Librarian</text>
+<text x="458" y="683" text-anchor="middle" class="s">small model</text>
+<rect x="522" y="572" width="72" height="72" rx="8" fill="#01A88D"/>
+<text x="558" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">A</text>
+<text x="558" y="666" text-anchor="middle" class="n">Analyst</text>
+<text x="558" y="683" text-anchor="middle" class="s">large model</text>
+<rect x="622" y="572" width="72" height="72" rx="8" fill="#01A88D"/>
+<text x="658" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">E</text>
+<text x="658" y="666" text-anchor="middle" class="n">Explainer</text>
+<text x="658" y="683" text-anchor="middle" class="s">small model</text>
+<text x="322" y="720" class="s">Each role has its own prompt, model size and tools.</text><text x="322" y="738" class="s">Agents reach tools only through the Gateway.</text>
+<path d="M520 476 V520" class="dl"/>
+<text x="530" y="504" class="s" style="font-size:12px">invoke the agents</text>
+<rect x="760" y="520" width="370" height="350" rx="12" class="grp"/><text x="778" y="548" class="h">AgentCore Gateway and tools</text>
+<rect x="790" y="644" width="72" height="72" rx="8" fill="#E7157B"/>
+<text x="826" y="689" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">GW</text>
+<text x="826" y="738" text-anchor="middle" class="n">Gateway</text>
+<text x="826" y="755" text-anchor="middle" class="s">AgentCore, IAM auth</text>
+<rect x="910" y="572" width="72" height="72" rx="8" fill="#ED7100"/>
+<text x="946" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">&#955;</text>
+<text x="946" y="666" text-anchor="middle" class="n">Lambda</text>
+<text x="946" y="683" text-anchor="middle" class="s">validate_sql</text>
+<rect x="910" y="716" width="72" height="72" rx="8" fill="#ED7100"/>
+<text x="946" y="761" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">&#955;</text>
+<text x="946" y="810" text-anchor="middle" class="n">Lambda</text>
+<text x="946" y="827" text-anchor="middle" class="s">search_knowledge</text>
+<rect x="1030" y="716" width="72" height="72" rx="8" fill="#01A88D"/>
+<text x="1066" y="761" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">KB</text>
+<text x="1066" y="810" text-anchor="middle" class="n">Knowledge Base</text>
+<text x="1066" y="827" text-anchor="middle" class="s">S3 Vectors</text>
+<path d="M740 680 H786" class="ar"/>
+<path d="M862 680 H886 V608 H906" class="ar"/>
+<path d="M862 680 H886 V752 H906" class="ar"/>
+<path d="M982 752 H1026" class="ar"/>
+<rect x="1150" y="520" width="390" height="350" rx="12" class="grp"/><text x="1168" y="548" class="h">Data, state and safety</text>
+<rect x="1172" y="572" width="72" height="72" rx="8" fill="#7AA116"/>
+<text x="1208" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">S3</text>
+<text x="1208" y="666" text-anchor="middle" class="n">S3 dataset</text>
+<text x="1208" y="683" text-anchor="middle" class="s">queried by DuckDB</text>
+<rect x="1312" y="572" width="72" height="72" rx="8" fill="#C925D1"/>
+<text x="1348" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">DB</text>
+<text x="1348" y="666" text-anchor="middle" class="n">DynamoDB ledger</text>
+<text x="1348" y="683" text-anchor="middle" class="s">budget + hash chain</text>
+<rect x="1452" y="572" width="72" height="72" rx="8" fill="#DD344C"/>
+<text x="1488" y="617" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">GR</text>
+<text x="1488" y="666" text-anchor="middle" class="n">Guardrails</text>
+<text x="1488" y="683" text-anchor="middle" class="s">prompt attacks, PII</text>
+<text x="1172" y="730" class="s">Raw personal data is never uploaded here.</text><text x="1172" y="748" class="s">Free-text values are screened and quoted.</text>
+<path d="M1340 476 V520" class="ar"/>
+<text x="1350" y="504" class="s" style="font-size:12px">read data, charge budget, screen</text>
+<rect x="40" y="900" width="1520" height="28" rx="6" fill="#f2f3f3"/>
+<rect x="60" y="906" width="26" height="16" rx="4" class="code"/><text x="94" y="919" class="s" style="font-size:13px">Deterministic code: it decides</text>
+<rect x="320" y="906" width="26" height="16" rx="4" class="llm"/><text x="354" y="919" class="s" style="font-size:13px">AI agent: it proposes</text>
+<path d="M560 914 H600" class="dl"/><text x="610" y="919" class="s" style="font-size:13px">invoked by the worker</text>
+<text x="1540" y="919" text-anchor="end" class="s" style="font-size:13px">Tile colours follow AWS service categories. Glyphs are labels, not official icons.</text>
+</svg>

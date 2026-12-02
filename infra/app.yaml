@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Clearance application plane - Bedrock Guardrail, API Gateway, api and worker Lambdas
+Parameters:
+  Prefix: {Type: String, Default: clearance}
+  UserPoolArn: {Type: String}
+  CodeBucket: {Type: String}
+  CodeKey: {Type: String}
+  LedgerTable: {Type: String}
+  JobsTable: {Type: String}
+  WorkGroup: {Type: String, Default: "", Description: Athena workgroup; empty means the DuckDB engine}
+  DataBucket: {Type: String}
+  ResultsBucket: {Type: String}
+  RouterArn: {Type: String}
+  LibrarianArn: {Type: String}
+  AnalystArn: {Type: String}
+  ExplainerArn: {Type: String}
+  KnowledgeBaseId: {Type: String, Default: ""}
+  AllowLocalKb: {Type: String, Default: "false", AllowedValues: ["true", "false"]}
+  ThrottleRate: {Type: Number, Default: 5}
+  ThrottleBurst: {Type: Number, Default: 10}
+Conditions:
+  UseAthena: !Not [!Equals [!Ref WorkGroup, ""]]
+Resources:
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub "${Prefix}-guardrail"
+      BlockedInputMessaging: Input blocked by policy.
+      BlockedOutputsMessaging: Output blocked by policy.
+      ContentPolicyConfig: {FiltersConfig: [{Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE}]}
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - {Type: AWS_ACCESS_KEY, Action: BLOCK}
+          - {Type: AWS_SECRET_KEY, Action: BLOCK}
+          - {Type: PASSWORD, Action: BLOCK}
+          - {Type: US_SOCIAL_SECURITY_NUMBER, Action: BLOCK}
+          - {Type: EMAIL, Action: BLOCK}
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties: {GuardrailIdentifier: !GetAtt Guardrail.GuardrailId}
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: ["arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: worker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource: [!Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${LedgerTable}", !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${JobsTable}"]}
+              - !If
+                - UseAthena
+                - {Effect: Allow, Action: ["athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults", "athena:StopQueryExecution"], Resource: !Sub "arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${WorkGroup}"}
+                - !Ref AWS::NoValue
+              - !If
+                - UseAthena
+                - {Effect: Allow, Action: ["glue:GetDatabase", "glue:GetTable", "glue:GetPartitions"], Resource: [!Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog", !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/clearance_db", !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/clearance_db/transactions"]}
+                - !Ref AWS::NoValue
+              - {Effect: Allow, Action: ["s3:GetObject", "s3:ListBucket"], Resource: [!Sub "arn:aws:s3:::${DataBucket}", !Sub "arn:aws:s3:::${DataBucket}/*"]}
+              - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject", "s3:ListBucket", "s3:GetBucketLocation", "s3:AbortMultipartUpload"], Resource: [!Sub "arn:aws:s3:::${ResultsBucket}", !Sub "arn:aws:s3:::${ResultsBucket}/*"]}
+              - {Effect: Allow, Action: ["bedrock-agentcore:InvokeHarness", "bedrock-agentcore:InvokeAgentRuntime"], Resource: [!Ref RouterArn, !Ref LibrarianArn, !Ref AnalystArn, !Ref ExplainerArn, !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:harness/Clearance*"]}
+              - {Effect: Allow, Action: ["bedrock:ApplyGuardrail"], Resource: !GetAtt Guardrail.GuardrailArn}
+  WorkerFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${Prefix}-worker"
+      Runtime: python3.12
+      Handler: clearance.handlers.worker.handler
+      Code: {S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey}
+      Role: !GetAtt WorkerRole.Arn
+      Timeout: 300
+      MemorySize: 1024
+      EphemeralStorage: {Size: 1024}
+      ReservedConcurrentExecutions: 5
+      Environment:
+        Variables:
+          LEDGER_TABLE: !Ref LedgerTable
+          JOBS_TABLE: !Ref JobsTable
+          QUERY_ENGINE: !If [UseAthena, athena, duckdb]
+          ATHENA_WORKGROUP: !Ref WorkGroup
+          DATA_BUCKET: !Ref DataBucket
+          DATA_KEY: safe/transactions/transactions.csv
+          HARNESS_ROUTER: !Ref RouterArn
+          HARNESS_LIBRARIAN: !Ref LibrarianArn
+          HARNESS_ANALYST: !Ref AnalystArn
+          HARNESS_EXPLAINER: !Ref ExplainerArn
+          GUARDRAIL_ID: !GetAtt Guardrail.GuardrailId
+          GUARDRAIL_VERSION: !GetAtt GuardrailVersion.Version
+          KNOWLEDGE_BASE_ID: !Ref KnowledgeBaseId
+          KB_ALLOW_LOCAL: !Ref AllowLocalKb
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: ["arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: api
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem"], Resource: [!Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${LedgerTable}", !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${JobsTable}"]}
+              - {Effect: Allow, Action: ["lambda:InvokeFunction"], Resource: !GetAtt WorkerFn.Arn}
+  ApiFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${Prefix}-api"
+      Runtime: python3.12
+      Handler: clearance.handlers.api.handler
+      Code: {S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey}
+      Role: !GetAtt ApiRole.Arn
+      Timeout: 15
+      MemorySize: 256
+      Environment: {Variables: {LEDGER_TABLE: !Ref LedgerTable, JOBS_TABLE: !Ref JobsTable, WORKER_FUNCTION: !Ref WorkerFn}}
+  Api:
+    Type: AWS::ApiGateway::RestApi
+    Properties: {Name: !Sub "${Prefix}-api", EndpointConfiguration: {Types: [REGIONAL]}}
+  Authorizer:
+    Type: AWS::ApiGateway::Authorizer
+    Properties:
+      Name: cognito
+      RestApiId: !Ref Api
+      Type: COGNITO_USER_POOLS
+      IdentitySource: method.request.header.Authorization
+      ProviderARNs: [!Ref UserPoolArn]
+  AskResource:
+    Type: AWS::ApiGateway::Resource
+    Properties: {RestApiId: !Ref Api, ParentId: !GetAtt Api.RootResourceId, PathPart: ask}
+  AskJobResource:
+    Type: AWS::ApiGateway::Resource
+    Properties: {RestApiId: !Ref Api, ParentId: !Ref AskResource, PathPart: "{job_id}"}
+  AuditResource:
+    Type: AWS::ApiGateway::Resource
+    Properties: {RestApiId: !Ref Api, ParentId: !GetAtt Api.RootResourceId, PathPart: audit}
+  AskPost:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !Ref AskResource
+      HttpMethod: POST
+      AuthorizationType: COGNITO_USER_POOLS
+      AuthorizerId: !Ref Authorizer
+      Integration: {Type: AWS_PROXY, IntegrationHttpMethod: POST, Uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFn.Arn}/invocations"}
+  AskGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !Ref AskJobResource
+      HttpMethod: GET
+      AuthorizationType: COGNITO_USER_POOLS
+      AuthorizerId: !Ref Authorizer
+      RequestParameters: {method.request.path.job_id: true}
+      Integration: {Type: AWS_PROXY, IntegrationHttpMethod: POST, Uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFn.Arn}/invocations"}
+  AuditGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !Ref AuditResource
+      HttpMethod: GET
+      AuthorizationType: COGNITO_USER_POOLS
+      AuthorizerId: !Ref Authorizer
+      Integration: {Type: AWS_PROXY, IntegrationHttpMethod: POST, Uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFn.Arn}/invocations"}
+  ApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: "lambda:InvokeFunction", FunctionName: !Ref ApiFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*/*"}
+  Deployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn: [AskPost, AskGet, AuditGet]
+    Properties: {RestApiId: !Ref Api}
+  Stage:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      RestApiId: !Ref Api
+      DeploymentId: !Ref Deployment
+      StageName: v1
+      MethodSettings: [{ResourcePath: "/*", HttpMethod: "*", ThrottlingRateLimit: !Ref ThrottleRate, ThrottlingBurstLimit: !Ref ThrottleBurst}]
+Outputs:
+  ApiUrl: {Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/v1"}
+  GuardrailId: {Value: !GetAtt Guardrail.GuardrailId}

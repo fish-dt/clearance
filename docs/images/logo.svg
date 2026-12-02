@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" width="760" height="200" role="img" aria-label="Clearance logo">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12315c"/><stop offset="1" stop-color="#0b1f3a"/></linearGradient></defs>
+  <rect width="760" height="200" fill="#ffffff"/>
+  <g transform="translate(24 20) scale(0.62)">
+    <path d="M128 18 L216 50 V122 C216 178 177 218 128 238 C79 218 40 178 40 122 V50 Z" fill="url(#g)"/>
+    <path d="M128 38 L198 63 V122 C198 166 168 199 128 217 C88 199 58 166 58 122 V63 Z" fill="none" stroke="#0ea5a4" stroke-width="5"/>
+    <g fill="#fff"><rect x="86" y="146" width="20" height="30" rx="4"/><rect x="118" y="124" width="20" height="52" rx="4"/><rect x="150" y="100" width="20" height="76" rx="4"/></g>
+    <path d="M82 118 L112 92 L136 108 L176 70" fill="none" stroke="#0ea5a4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="176" cy="70" r="9" fill="#0ea5a4"/>
+  </g>
+  <text x="196" y="108" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="68" font-weight="700" fill="#0b1f3a" letter-spacing="1">Clearance</text>
+  <text x="199" y="146" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="23" fill="#0ea5a4">Governed analytics for regulated teams</text>
+  <text x="199" y="176" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#5b6b82">Ask in English. Get an answer you can audit.</text>
+</svg>

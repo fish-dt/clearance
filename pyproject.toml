@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clearance"
+version = "0.1.0"
+description = "Governed natural-language analytics: an analyst agent bound by SQL policy, minimum group size and a per-user query ledger."
+requires-python = ">=3.10"
+dependencies = ["boto3>=1.34", "sqlglot>=25", "pydantic>=2.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff", "duckdb>=1.0", "cfn-lint"]
+ui = ["streamlit", "requests"]
+
+[project.scripts]
+clearance = "clearance.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+clearance = ["policy.json", "kb/*.md", "evals/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

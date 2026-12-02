@@ -1,0 +1,165 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Clearance agent plane - tool Lambdas, AgentCore Gateway, and four AgentCore harnesses (router, librarian, analyst, explainer)
+Parameters:
+  Prefix: {Type: String, Default: clearance}
+  CodeBucket: {Type: String}
+  CodeKey: {Type: String}
+  SmallModelId: {Type: String, Default: us.amazon.nova-lite-v1:0, Description: Always set explicitly; an omitted harness model defaults to an expensive one}
+  LargeModelId: {Type: String, Default: us.amazon.nova-pro-v1:0}
+  RouterPrompt: {Type: String}
+  LibrarianPrompt: {Type: String}
+  AnalystPrompt: {Type: String}
+  ExplainerPrompt: {Type: String}
+  KnowledgeBaseId: {Type: String, Default: ""}
+  KnowledgeBaseArn: {Type: String, Default: ""}
+  AllowLocalKb: {Type: String, Default: "false", AllowedValues: ["true", "false"], Description: Demo only. Search packaged files instead of a Bedrock Knowledge Base}
+Conditions:
+  HasKb: !Not [!Equals [!Ref KnowledgeBaseId, ""]]
+Resources:
+  ToolRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: ["arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: kb-retrieve
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - !If
+                - HasKb
+                - {Effect: Allow, Action: ["bedrock:Retrieve"], Resource: !Ref KnowledgeBaseArn}
+                - {Effect: Allow, Action: ["logs:CreateLogStream"], Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Prefix}-*"}
+  ValidateFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${Prefix}-tool-validate-sql"
+      Runtime: python3.12
+      Handler: clearance.handlers.tool_validate_sql.handler
+      Code: {S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey}
+      Role: !GetAtt ToolRole.Arn
+      Timeout: 15
+      MemorySize: 256
+  SearchFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${Prefix}-tool-search-knowledge"
+      Runtime: python3.12
+      Handler: clearance.handlers.tool_search_knowledge.handler
+      Code: {S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey}
+      Role: !GetAtt ToolRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment: {Variables: {KNOWLEDGE_BASE_ID: !Ref KnowledgeBaseId, KB_ALLOW_LOCAL: !Ref AllowLocalKb}}
+  GatewayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: bedrock-agentcore.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: invoke-tools
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{Effect: Allow, Action: ["lambda:InvokeFunction"], Resource: [!GetAtt ValidateFn.Arn, !GetAtt SearchFn.Arn]}]
+  Gateway:
+    Type: AWS::BedrockAgentCore::Gateway
+    Properties:
+      Name: !Sub "${Prefix}-gateway"
+      ProtocolType: MCP
+      AuthorizerType: AWS_IAM
+      RoleArn: !GetAtt GatewayRole.Arn
+  ValidateTarget:
+    Type: AWS::BedrockAgentCore::GatewayTarget
+    Properties:
+      GatewayIdentifier: !GetAtt Gateway.GatewayIdentifier
+      Name: sqlpolicy
+      CredentialProviderConfigurations: [{CredentialProviderType: GATEWAY_IAM_ROLE}]
+      TargetConfiguration:
+        Mcp:
+          Lambda:
+            LambdaArn: !GetAtt ValidateFn.Arn
+            ToolSchema:
+              InlinePayload:
+                - Name: validate_sql
+                  Description: Check a SQL query against the data-use policy. Returns allowed, the normalized sql, and refusal reasons. Always call before answering.
+                  InputSchema: {Type: object, Properties: {sql: {Type: string, Description: The single SELECT query to check}}, Required: [sql]}
+  SearchTarget:
+    Type: AWS::BedrockAgentCore::GatewayTarget
+    Properties:
+      GatewayIdentifier: !GetAtt Gateway.GatewayIdentifier
+      Name: knowledge
+      CredentialProviderConfigurations: [{CredentialProviderType: GATEWAY_IAM_ROLE}]
+      TargetConfiguration:
+        Mcp:
+          Lambda:
+            LambdaArn: !GetAtt SearchFn.Arn
+            ToolSchema:
+              InlinePayload:
+                - Name: search_knowledge
+                  Description: Search the data dictionary, metric definitions and data-use policy in parallel. Returns passages with clause ids.
+                  InputSchema: {Type: object, Properties: {query: {Type: string, Description: What to look up}}, Required: [query]}
+  HarnessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: bedrock-agentcore.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: harness
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+                Resource: ["arn:aws:bedrock:*::foundation-model/*", !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"]
+              - {Effect: Allow, Action: ["bedrock-agentcore:InvokeGateway"], Resource: !GetAtt Gateway.GatewayArn}
+              # TODO(verify): replace with the documented harness execution-role policy; managed memory needs more actions.
+              - {Effect: Allow, Action: ["bedrock-agentcore:*"], Resource: !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:*"}
+              - {Effect: Allow, Action: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "xray:PutTraceSegments", "xray:PutTelemetryRecords"], Resource: "*"}
+  RouterHarness:
+    Type: AWS::BedrockAgentCore::Harness
+    Properties:
+      HarnessName: ClearanceRouter
+      ExecutionRoleArn: !GetAtt HarnessRole.Arn
+      Model: {BedrockModelConfig: {ModelId: !Ref SmallModelId, MaxTokens: 300, Temperature: 0}}
+      SystemPrompt: [{Text: !Ref RouterPrompt}]
+      MaxIterations: 2
+      TimeoutSeconds: 60
+  LibrarianHarness:
+    Type: AWS::BedrockAgentCore::Harness
+    Properties:
+      HarnessName: ClearanceLibrarian
+      ExecutionRoleArn: !GetAtt HarnessRole.Arn
+      Model: {BedrockModelConfig: {ModelId: !Ref SmallModelId, MaxTokens: 800, Temperature: 0}}
+      SystemPrompt: [{Text: !Ref LibrarianPrompt}]
+      Tools: [{Type: agentcore_gateway, Name: clearance_tools, Config: {AgentCoreGateway: {GatewayArn: !GetAtt Gateway.GatewayArn, OutboundAuth: {AwsIam: {}}}}}]
+      MaxIterations: 4
+      TimeoutSeconds: 90
+  AnalystHarness:
+    Type: AWS::BedrockAgentCore::Harness
+    Properties:
+      HarnessName: ClearanceAnalyst
+      ExecutionRoleArn: !GetAtt HarnessRole.Arn
+      Model: {BedrockModelConfig: {ModelId: !Ref LargeModelId, MaxTokens: 1200, Temperature: 0}}
+      SystemPrompt: [{Text: !Ref AnalystPrompt}]
+      Tools: [{Type: agentcore_gateway, Name: clearance_tools, Config: {AgentCoreGateway: {GatewayArn: !GetAtt Gateway.GatewayArn, OutboundAuth: {AwsIam: {}}}}}]
+      MaxIterations: 5
+      TimeoutSeconds: 120
+  ExplainerHarness:
+    Type: AWS::BedrockAgentCore::Harness
+    Properties:
+      HarnessName: ClearanceExplainer
+      ExecutionRoleArn: !GetAtt HarnessRole.Arn
+      Model: {BedrockModelConfig: {ModelId: !Ref SmallModelId, MaxTokens: 600, Temperature: 0}}
+      SystemPrompt: [{Text: !Ref ExplainerPrompt}]
+      MaxIterations: 2
+      TimeoutSeconds: 60
+Outputs:
+  GatewayArn: {Value: !GetAtt Gateway.GatewayArn}
+  RouterArn: {Value: !GetAtt RouterHarness.Arn}
+  LibrarianArn: {Value: !GetAtt LibrarianHarness.Arn}
+  AnalystArn: {Value: !GetAtt AnalystHarness.Arn}
+  ExplainerArn: {Value: !GetAtt ExplainerHarness.Arn}
