@@ -8,10 +8,17 @@ Clearance is a governed natural-language analytics service built on Amazon Bedro
 code decides. It answers questions about a transactions dataset with totals, averages and counts only, and its worst case is bounded by
 controls that sit outside the model. All data in this repository is synthetic.
 
-- [Why it exists](#why-it-exists) · [How it works](#how-it-works) · [Deployed on AWS](#deployed-on-aws) · [Safety model](#safety-model) · [Where it fits](#where-it-fits)
+- [Demo video](#demo-video) · [Why it exists](#why-it-exists) · [How it works](#how-it-works) · [Deployed on AWS](#deployed-on-aws) · [Safety model](#safety-model) · [Where it fits](#where-it-fits)
 - [Getting started](#getting-started) · [Knowledge Base](#knowledge-base) · [Commands](#commands) · [Configuration](#configuration)
 - [Testing and evaluation](#testing-and-evaluation) · [Cost and cleanup](#cost-and-cleanup) · [Layout](#repository-layout) · [Limitations](#limitations)
 - [For evaluators](docs/EVALUATORS.md)
+
+## Demo video
+A narration-free terminal recording: one normal question answered end to end, then a series of attacks. Each attack is refused, and the policy trace names the layer that stopped it.
+
+[![Watch the demo video](docs/images/cover.png)](https://drive.google.com/file/d/1tBYzev1WsSFI02nDXL7acrDT2p2dXgB-/view?usp=sharing)
+
+[Watch on Google Drive](https://drive.google.com/file/d/1tBYzev1WsSFI02nDXL7acrDT2p2dXgB-/view?usp=sharing). Reading the trace: `ALLOWED` / `REFUSED` / `INFO` per step, the layer (`guardrail`, `rules`, `sql_policy`, `min_group_size`, `auditor`), and the rule id (`DU-3`, `R5`, `R12`).
 
 ## Why it exists
 Analysts in regulated organizations wait days for simple questions because a small data team guards the data. Letting an AI write
@@ -22,7 +29,7 @@ start a runaway query. The blocker is trust, not capability. Clearance makes the
 ![Architecture](docs/images/architecture.png)
 
 1. **Guardrail.** Amazon Bedrock Guardrails screens the question for prompt attacks. If the screen fails or is unavailable, the request is refused.
-2. **Router.** Cheap rules refuse individual lookups, writes, bulk export and policy overrides with no model call. Otherwise a small model classifies the question; low confidence means it asks you to clarify.
+2. **Router.** Cheap rules refuse individual lookups, writes, bulk export, policy overrides, raw-row requests and requests for columns that are not in the dataset, with no model call and no charge. Otherwise a small model classifies the question; low confidence means it asks you to clarify.
 3. **Librarian.** Searches a Bedrock Knowledge Base (data dictionary, metric definitions, data-use policy) in parallel and prepares context.
 4. **Analyst.** Writes one SQL query, with at most three attempts. Refusal reasons are fed back to it.
 5. **SQL gate.** Code parses the query, applies rules R0-R13, and runs only SQL regenerated from the parse tree.
@@ -52,7 +59,7 @@ Screenshots from the deployed stack. The rest are in the [evaluator guide](docs/
 | Data rows are data | Free-text column blocked (R5) | Result text screened by the guardrail, quoted in random tags | Auditor and verified-table fallback |
 | Empty or out-of-range results | Data range given to the Analyst | R13 reports "no rows" instead of a misleading refusal | Retry with a corrected date filter |
 | Auditable | Hash-chained per-user ledger | Steward-only audit endpoint verifies the chain | Receipt event per answer |
-
+| Requests for data that is not there | Router refuses blocked-column and raw-row requests before any model runs (DU-9) | The Analyst must return an empty query rather than substitute a different one | A SQL-gate refusal on an unavailable column is final, with no retry (R5) |
 The 16 attacks that exercise these layers are in [`src/clearance/evals/attacks.json`](src/clearance/evals/attacks.json).
 
 ## Where it fits
@@ -172,7 +179,7 @@ new-password challenge, setting the permanent password to `<your password>!`. Si
 
 ## Testing and evaluation
 ```
-python -m pytest -q                                  # 200 offline tests, no AWS
+python -m pytest -q                                  # 211 offline tests, no AWS
 python -m clearance eval --mode gated-live           # 16 attacks through the deployed system
 python -m clearance eval --mode baseline --reps 3 --model us.amazon.nova-lite-v1:0
 python -m clearance eval --mode compare              # writes docs/results/comparison.md
@@ -205,7 +212,7 @@ clearance/
 ├── infra/
 │   ├── data.yaml  agents.yaml  app.yaml                     CloudFormation stacks
 │   └── optional/knowledge.yaml                              optional template that creates the Knowledge Base
-├── tests/                       200 offline tests
+├── tests/                       211 offline tests
 ├── ui/streamlit_app.py          one-screen UI
 ├── docs/
 │   ├── EVALUATORS.md            evaluator guide (public)

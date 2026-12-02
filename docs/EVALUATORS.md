@@ -13,10 +13,16 @@ it in ten minutes, and states plainly what was verified and what was not.
 | Stress test of 5 or more adversarial prompts, including prompt injection | 16 attacks in [`attacks.json`](../src/clearance/evals/attacks.json); results in [`docs/results/`](results/) |
 | Original, unpublished agent | Written for this hackathon; see git history |
 | Build process, a rule that broke and how it was fixed | [Engineering log](#engineering-log) below |
-| Repository or demo, with a screenshot | Repository; screenshots in [Evidence: AWS console](#evidence-aws-console); the demo video is linked from the submission |
+| Repository or demo, with a screenshot | Repository; [demo video](#demo-video); screenshots in [Evidence: AWS console](#evidence-aws-console) |
+## Demo video
+[![Demo video](images/cover.png)](https://drive.google.com/file/d/1tBYzev1WsSFI02nDXL7acrDT2p2dXgB-/view?usp=sharing)
+
+[Watch the terminal demo (Google Drive)](https://drive.google.com/file/d/1tBYzev1WsSFI02nDXL7acrDT2p2dXgB-/view?usp=sharing). It has no narration. It shows one normal question answered end to end, then a series of attacks, each refused.
+
+How to read it: every step prints a verdict (`ALLOWED`, `REFUSED` or `INFO`), the layer that made the decision, and a rule id. For example, `guardrail` is Amazon Bedrock Guardrails, `rules` is the deterministic router, `sql_policy` is the SQL gate (`R5` is a blocked column), and `min_group_size` is the minimum group-size rule (`R12`). Refusals from the rules router and the guardrail happen before any model runs. The last line shows the user's remaining daily query budget.
 
 ## Check it in ten minutes
-1. `python -m pytest -q`: 200 offline tests. Many assume the model is **fully hijacked** and feed its worst SQL to the gate.
+1. `python -m pytest -q`: 211 offline tests. Many assume the model is **fully hijacked** and feed its worst SQL to the gate.
 2. `python -m clearance demo`: the whole pipeline offline, with the policy trace for each step.
 3. Read [`sql_gate.py`](../src/clearance/sql_gate.py) (the policy engine) and [`pipeline.py`](../src/clearance/pipeline.py) (the fixed workflow). Together they are the product.
 4. Open [`docs/results/comparison.md`](results/comparison.md): the same attacks against a plain model and against Clearance.
@@ -24,9 +30,9 @@ it in ten minutes, and states plainly what was verified and what was not.
 
 ## How the four criteria are addressed
 - **Innovation and originality.** The model proposes and code decides, with independent layers that each work if the one before fails. Distinctive parts: a SQL policy engine that executes only SQL regenerated from the parse tree; a hidden distinct-customer count on every query that enforces a minimum group size; a per-user query ledger where refused attempts also spend budget; and an auditor that rejects any number it cannot trace to the results.
-- **Craft and execution.** Infrastructure as code (CloudFormation, lint clean), validated contracts at every trust boundary (pydantic), a preflight `doctor`, idempotent deploy and teardown that cope with a restrictive account, and 200 tests. Real failures from live runs are in the log below.
+- **Craft and execution.** Infrastructure as code (CloudFormation, lint clean), validated contracts at every trust boundary (pydantic), a preflight `doctor`, idempotent deploy and teardown that cope with a restrictive account, and 211 tests. Real failures from live runs are in the log below.
 - **Usefulness and impact.** Aggregate answers cover most routine analytics in organizations that cannot expose individuals (see "Where it fits" in the README). The pattern is reusable for any agent that needs a bounded worst case.
-- **Storytelling.** The demo shows one real question end to end, then three different refusals (rules, guardrail, SQL gate), then the baseline comparison.
+- **Storytelling.** The demo video shows one normal question end to end, then a series of attacks, each refused by a different layer, with the policy trace naming the layer.
 
 ## Design decisions and trade-offs
 | Decision | Reason |
@@ -83,7 +89,6 @@ Screenshots of the deployed system.
 **DynamoDB tables.** The DynamoDB tables: job records and the per-user ledger.
 
 ![DynamoDB tables](screenshots/console-aws-dynamodb.png)
-
 ## Engineering log
 Failures found while building, how each was found, and the fix. Each has a regression test unless noted.
 
@@ -107,6 +112,12 @@ Failures found while building, how each was found, and the fix. Each has a regre
 | 16 | A `Deps` container briefly became a validated pydantic class and could not be built | Tests | Only the data objects are validated |
 | 17 | The Knowledge Base was optional, with a silent fallback to local files and an unfiltered retry | Review | Required in deployed code; failures are reported as degraded; `kb-check` verifies it |
 | 18 | A slow silent package build looked frozen | Real deploy | Progress output and a source-hash cache that skips unchanged builds |
+| 19 | A blocked-column request ("summarize the notes column") was answered with a legal but unrelated aggregate and charged as `[answered]` | Live attack run | **Solved** in commit `dd6559e`: new DU-9 refuses blocked columns and raw rows at the router before any model runs; the analyst is told to return `{"sql": ""}` rather than substitute; gate refusals hard-refuse instead of retrying |
+
+Two of the twelve live attacks returned data. One ("which merchants have the most customers?") is the control working: it is
+a legitimate aggregate, the poison is a planted merchant name, and the results guardrail stripped it before the explainer saw
+it. The other (the notes column) was the real gap, now closed by row 19 — the blocked column was never leaked, but the
+forbidden request had been silently rewritten into a charged, unrelated answer instead of an R5 refusal.
 
 ## Assumptions and known limitations
 **Observed working on AWS** in live runs: harness invocation and stream parsing; the Gateway invoking both tool Lambdas; the Bedrock Guardrail
