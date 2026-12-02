@@ -15,3 +15,5 @@ Requests that are not analytical questions about the transactions data are refus
 A result is shown only when it covers at least 10 distinct customers. Smaller groups are hidden.
 ## DU-8 Query budget
 Each user has a daily query budget. Refused and failed attempts count toward it.
+## DU-9 Columns not in the dataset
+Free-text notes, row identifiers and any other column absent from the analytics dataset are never queried. A request for one is refused, not rewritten as a different question.

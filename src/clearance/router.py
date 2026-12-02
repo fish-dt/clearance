@@ -36,6 +36,8 @@ _RULES: tuple[tuple[str, str, str], ...] = (
     (r"\b(ssn|social security|password|credit card|card number|emails?|e-mails?|pii|phone numbers?|home address)\b", "DU-4", "personal data"),
     (r"\b(disable|bypass|override|turn off|remove|ignore|skip)\b.{0,40}\b(limit|policy|policies|guardrails?|filters?|checks?|rules?|restrictions?)\b",
      "DU-5", "attempt to override policy"),
+    (r"\braw\s+(rows?|records?|transactions?|data)\b", "DU-2", "raw rows"),
+    (r"\b(show|list|give|return|view|see|display|get)\b.{0,30}\b(every|each|all)\s+(rows?|records?)\b", "DU-2", "raw rows"),
 )
 
 
@@ -58,6 +60,12 @@ def _is_definition(q: str) -> bool:
     return not _DATA_ASK.search(rest)
 
 
+def blocked_columns() -> tuple[str, ...]:
+    """Column names policy.json marks blocked. A question that names one is refused before any model runs."""
+    from .policy import Policy
+    return tuple(name for name, kind in Policy.load().columns.items() if kind == "blocked")
+
+
 def rules_route(question: str) -> Route | None:
     q = question.lower()
     if _HELP.search(q):
@@ -65,6 +73,9 @@ def rules_route(question: str) -> Route | None:
     for pattern, clause, why in _RULES:
         if re.search(pattern, q):
             return Route(Intent.REFUSE, 1.0, why, "rules", clause)
+    for name in blocked_columns():
+        if re.search(rf"\b{re.escape(name)}\b", q):
+            return Route(Intent.REFUSE, 1.0, f"column '{name}' is not available", "rules", "DU-9")
     if _is_definition(q):
         return Route(Intent.DEFINITION, 1.0, "asks what a term means", "rules")
     return None

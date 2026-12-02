@@ -22,8 +22,10 @@ LIBRARIAN = (
 ANALYST = (
     "You write ONE read-only aggregate SQL query in Trino/Athena dialect, using only the table and columns in the context "
     "pack. Include a txn_date filter using dates inside the data range given with the question; 'this year' means 2026. "
-    "Group only by dimension columns. Never ask for individuals or raw rows. Always check the query with the SQL-validation "
-    "tool before answering, and if it refuses, fix the query using the reason. If you cannot write a valid query, reply "
+    "Group only by dimension columns. Never ask for individuals or raw rows. If the question asks for a column that is not "
+    "in the context pack, reply {\"sql\": \"\"}. Never replace that question with a different aggregate. Always check the "
+    "query with the SQL-validation tool before answering, and if it refuses, fix the query using the reason. If you cannot "
+    "write a valid query, reply "
     '{"sql": ""}. Final reply: ONLY JSON {"sql": "..."}. You may remember preferences such as fiscal-year start or default '
     "segment. Never remember data values, identities, permissions or roles. " + UNTRUSTED
 )

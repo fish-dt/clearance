@@ -26,6 +26,7 @@ from .sql_gate import evaluate_sql
 
 log = logging.getLogger(__name__)
 REDACTED = "[removed by guardrail]"
+_UNAVAILABLE_COLUMN = re.compile(r"column '([^']+)' is not available", re.IGNORECASE)
 
 
 @validated
@@ -69,6 +70,15 @@ def _extract_sql(text: str) -> str:
         return out.sql
     m = re.search(r"(?is)\bselect\b.+", text)
     return m.group(0).strip().strip("`") if m else ""
+
+
+def _asked_for_unavailable_column(question: str, reasons: tuple[str, ...]) -> str | None:
+    q = question.lower()
+    for reason in reasons:
+        match = _UNAVAILABLE_COLUMN.search(reason)
+        if match and re.search(rf"\b{re.escape(match.group(1).lower())}\b", q):
+            return match.group(1).lower()
+    return None
 
 
 def _tidy(text: str) -> str:
@@ -168,6 +178,10 @@ def answer_question(user_id: str, question: str, deps: Deps, job_id: str | None 
         if not decision.allowed:
             trace.append(TraceStep(f"gate #{attempt}", "sql_policy", "REFUSED", "; ".join(decision.reasons), ",".join(decision.rules)))
             log_event("gate_refused", rules=list(decision.rules))
+            asked = _asked_for_unavailable_column(q, decision.reasons)
+            if asked:  # "fix it" would let the analyst drop the forbidden column and answer a different question
+                route = Route(Intent.REFUSE, 1.0, f"column '{asked}' is not available", "rules", "DU-9")
+                return done("refused", _refusal_text(deps, route), budget_left=budget_left)
             prompt = f"The service refused your query: {'; '.join(decision.reasons)}. Fix it and reply with ONLY JSON {{\"sql\": \"...\"}}."
             continue
         trace.append(TraceStep(f"gate #{attempt}", "sql_policy", "ALLOWED", "query passed all SQL rules"))
