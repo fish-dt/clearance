@@ -8,5 +8,4 @@ build/
 *.zip
 .clearance.json
 eval-results.json
-evidence/
-notes/
+/notes/
